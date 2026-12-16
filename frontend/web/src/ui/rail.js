@@ -158,7 +158,8 @@ export function createRail(host, { store, actions }) {
         k.meter.style.width = row ? `${(100 * row[compareMetric]) / max}%` : '0%';
         k.val.textContent = row ? fmt(row[compareMetric]) : '—';
         k.val.classList.toggle('best', Boolean(row) && Math.abs(row[compareMetric] - min) < 1e-9);
-        k.btn.title = row ? `${a}：平均周转 ${fmt(row.turnaround)}，带权 ${fmt(row.weighted)}，等待 ${fmt(row.waiting)}，响应 ${fmt(row.response)}` : a;
+        const wake = row?.wakeWait ? (row.wakeWait.count ? `，唤醒等待 ${fmt(row.wakeWait.mean)}（${row.wakeWait.count} 次）` : '，唤醒等待无样本') : '';
+        k.btn.title = row ? `${a}：平均周转 ${fmt(row.turnaround)}，带权 ${fmt(row.weighted)}，等待 ${fmt(row.waiting)}，响应 ${fmt(row.response)}${wake}` : a;
       }
       algoPanel.classList.toggle('busy', compare.status === 'loading');
       const metricLabel = METRICS.find((m) => m.key === compareMetric).long;

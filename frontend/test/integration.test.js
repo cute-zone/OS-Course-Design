@@ -80,13 +80,17 @@ test('切换开销与 I/O 通过 HTTP 回放后仍逐项一致', async () => {
     const result = await api.simulate(body);
     assert.ok(result.timeline.some((s) => s.kind === 'switch'), `${algorithm} 应出现切换段`);
     const replay = createReplay({ processes, result, levels: algorithm === 'MLFQ' ? body.levels : null });
-    assert.equal(verifyReplay(replay, result.rows).ok, true, algorithm);
+    const v = verifyReplay(replay, result.rows);
+    assert.equal(v.ok, true, algorithm);
+    assert.equal(v.wakeChecked, true, `${algorithm}：唤醒等待也参与了核对`);
+    assert.ok(result.wakeWait.count > 0);
   }
 });
 
-test('compare：7 行，前端按教学顺序展示', async () => {
+test('compare：7 行，前端按教学顺序展示，每行带 wakeWait', async () => {
   const rows = await api.compare(buildRequest(THREE_PROCESS_EXAMPLE, DEFAULT_PARAMS));
   assert.deepEqual(rows.map((r) => r.algorithm), ALGORITHMS);
+  assert.ok(rows.every((r) => r.wakeWait && r.wakeWait.count === 0 && r.wakeWait.mean === null), '无 I/O 时为无样本');
   const rr = rows.find((r) => r.algorithm === 'RR');
   assert.equal(rr.turnaround, (11 + 8 + 3) / 3);
 });
@@ -108,6 +112,10 @@ test('experiments：数据形状完整并按教学顺序', async () => {
     assert.deepEqual(data.loads[load].comparison.map((r) => r.algorithm), ALGORITHMS);
     assert.deepEqual(data.loads[load].mlfq.map((r) => r.levels), [[1, 2, 4], [2, 4, 8], [1, 2, 4, 8]]);
   }
+  const mixed = data.loads.mixed;
+  assert.equal(mixed.processes.length, 6);
+  assert.deepEqual(mixed.comparison.map((r) => r.algorithm), ALGORITHMS, '混合负载也按教学顺序');
+  assert.ok(mixed.comparison.every((r) => r.wakeWait.count === 33));
   for (const a of ALGORITHMS) {
     const b = data.baseline.find((r) => r.algorithm === a);
     const s = data.switching.find((r) => r.algorithm === a);

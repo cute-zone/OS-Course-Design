@@ -4,7 +4,7 @@ import { SERIES, EMPHASIS, PROCESS_COLORS, INK, INK_2, INK_3, PANEL, WELL, RULE 
 import { niceTicks, linear, yGrid, xGrid, baseline, svgOpen } from './charts.js';
 import { standaloneSvg, downloadSvgAsPng } from './export.js';
 import { METRICS, METRIC_BY_KEY, ALGORITHMS, ALGORITHM_INFO } from '../model/constants.js';
-import { rankShift, rankBy, rrSummary, conclusions, experimentsToCsv, fmt } from '../model/analysis.js';
+import { rankShift, rankBy, rrSummary, conclusions, experimentsToCsv, fmt, fmtWake, describeMixed } from '../model/analysis.js';
 import { toCsv } from '../model/io.js';
 
 const LINE = PROCESS_COLORS[0];
@@ -44,8 +44,14 @@ export function createExperimentsView(root, { store, actions }) {
   const B = panel('exp-b', 'RR 时间片扫描 q = 1–20', '四个指标各自坐标；实心点为最优，空心圈为拐点', [pngBtn('b', 'RR 时间片扫描'), button('CSV', { iconName: 'download', onClick: () => exportSection('b') })]);
   const C = panel('exp-c', '负载敏感性：CPU 密集 vs I/O 密集', 'I/O 组每运行 2 单位阻塞 3 单位；灰底为 MLFQ', [pngBtn('c', '负载敏感性'), button('CSV', { iconName: 'download', onClick: () => exportSection('c') })]);
   const D = panel('exp-d', 'MLFQ 参数对比', '三组 levels × 两种负载', [pngBtn('d', 'MLFQ 参数对比'), button('CSV', { iconName: 'download', onClick: () => exportSection('d') })]);
+  const E = panel('exp-e', '混合负载：交互进程的 I/O 唤醒等待', '后端固定六进程样例；唤醒等待 = I/O 结束到重新获得 CPU 的时间，含切换开销', [
+    button('在回放中查看', { title: '把这组六进程载入工作负载，用 MLFQ 回放', onClick: replayMixed }),
+    pngBtn('e', '混合负载唤醒等待'),
+    button('CSV', { iconName: 'download', onClick: () => exportSection('e') }),
+  ]);
   const empty = h('section.panel.exp-empty', h('div.empty-state'));
-  root.replaceChildren(head, empty, A, Aside, B, C, D);
+  root.replaceChildren(head, empty, A, Aside, B, C, D, E);
+  const PANELS = [A, Aside, B, C, D, E];
 
   // —— 图 A：斜率图 ——
   function chartA(data, width) {
@@ -223,6 +229,55 @@ export function createExperimentsView(root, { store, actions }) {
     return { svg: s, groups };
   }
 
+  // —— 图 E：混合负载，唤醒等待与平均响应并排（MLFQ、RR 深色强调）——
+  function chartE(mixed, width) {
+    const rows = mixed.comparison;
+    const cols = width >= 760 ? 2 : 1;
+    const cw = Math.floor(width / cols);
+    const rowH = 28, top = 44, m = { l: 84, r: 76 };
+    const ch = top + rows.length * rowH + 30;
+    const height = Math.ceil(2 / cols) * ch;
+    const facets = [
+      { title: '平均唤醒等待', sub: '每次 I/O 结束到再次获得 CPU，越小越好', value: (r) => (r.wakeWait?.count ? r.wakeWait.mean : null), label: (r) => (r.wakeWait?.count ? `${fmt(r.wakeWait.mean)}（${r.wakeWait.count} 次）` : '无样本') },
+      { title: '平均响应时间', sub: '首次获得 CPU 的延迟，越小越好', value: (r) => r.response, label: (r) => fmt(r.response) },
+    ];
+    const tone = (a) => (a === 'MLFQ' ? INK : a === 'RR' ? INK_2 : '#b8bfc4');
+    let s = svgOpen(width, height, '混合负载下 7 种算法的平均唤醒等待与平均响应时间');
+    facets.forEach((f, i) => {
+      const ox = (i % cols) * cw, oy = Math.floor(i / cols) * ch;
+      const vals = rows.map(f.value).filter((v) => v !== null);
+      const xt = niceTicks(0, Math.max(...vals, 1), 4);
+      const x = linear([0, xt.hi], [ox + m.l, ox + cw - m.r]);
+      s += `<text x="${ox + 4}" y="${oy + 16}" font-size="13" font-weight="650" fill="${INK}">${f.title}</text>`;
+      s += `<text x="${ox + 4}" y="${oy + 32}" font-size="11.5" fill="${INK_2}">${f.sub}</text>`;
+      s += xGrid(xt.ticks, x, oy + top - 4, oy + top + rows.length * rowH);
+      rows.forEach((r, j) => {
+        const y = oy + top + j * rowH + 5;
+        const v = f.value(r);
+        const strong = r.algorithm === 'MLFQ' || r.algorithm === 'RR';
+        s += `<g data-tip="e" data-alg="${r.algorithm}"><rect x="${ox}" y="${y - 5}" width="${cw - 8}" height="${rowH}" fill="transparent"/>`;
+        s += `<text x="${ox + m.l - 12}" y="${y + 13}" text-anchor="end" font-size="12" font-weight="${strong ? 750 : 550}" fill="${INK}">${r.algorithm}</text>`;
+        if (v === null) {
+          s += `<text x="${ox + m.l + 4}" y="${y + 13}" font-size="11.5" fill="${INK_3}">无样本</text>`;
+        } else {
+          s += `<rect x="${ox + m.l}" y="${y}" width="${Math.max(1.5, x(v) - ox - m.l)}" height="18" rx="3" fill="${tone(r.algorithm)}"/>`;
+          s += `<text x="${x(v) + 6}" y="${y + 13}" font-size="11.5" font-weight="${strong ? 700 : 400}" fill="${strong ? INK : INK_2}" ${HALO}>${f.label(r)}</text>`;
+        }
+        s += '</g>';
+      });
+      s += `<line x1="${ox + m.l}" x2="${ox + m.l}" y1="${oy + top - 4}" y2="${oy + top + rows.length * rowH}" stroke="${RULE}"/>`;
+    });
+    return { svg: s + '</svg>' };
+  }
+
+  function replayMixed() {
+    const mixed = store.get().experiments.data?.loads?.mixed;
+    if (!mixed) return;
+    const procs = mixed.processes.map((p) => ({ priority: 0, ioEvery: 0, ioDuration: 0, ...p }));
+    actions.setWorkload(procs, '混合负载样例（后端固定六进程）', { params: { ...mixed.params, algorithm: 'MLFQ' } });
+    location.hash = '#replay';
+  }
+
   function dataTable(head, rows) {
     return `<details style="padding:0 14px 10px"><summary class="hint" style="cursor:pointer">查看数据表</summary><div class="table-wrap"><table class="data"><thead><tr>${head.map((x) => `<th scope="col">${esc(x)}</th>`).join('')}</tr></thead><tbody>` +
       rows.map((r) => '<tr>' + r.map((c, i) => `<td>${i === 0 ? `<b>${esc(c)}</b>` : esc(typeof c === 'number' ? fmt(c, 3) : c)}</td>`).join('') + '</tr>').join('') + '</tbody></table></div></details>';
@@ -260,6 +315,16 @@ export function createExperimentsView(root, { store, actions }) {
       showTip(`<b>MLFQ [${c.levels.join(', ')}]</b>` + tipRows(METRICS.map((mm) => [mm.label, `CPU ${fmt(c[mm.key])} / I/O ${fmt(o[mm.key])}`])), e.clientX, e.clientY);
     };
     D.body.onpointerleave = hideTip;
+    E.body.onpointermove = (e) => {
+      const g = e.target.closest?.('[data-tip="e"]');
+      if (!g) return hideTip();
+      const r = store.get().experiments.data.loads.mixed.comparison.find((x) => x.algorithm === g.dataset.alg);
+      showTip(`<b>${r.algorithm}</b> 混合负载` + tipRows([
+        ['唤醒次数', String(r.wakeWait?.count ?? 0)], ['平均唤醒等待', fmtWake(r.wakeWait, 3)],
+        ...METRICS.map((mm) => [mm.long, fmt(r[mm.key], 3)]),
+      ]), e.clientX, e.clientY);
+    };
+    E.body.onpointerleave = hideTip;
     B.body.onpointermove = (e) => {
       const hit = e.target.closest?.('[data-hit="b"]');
       if (!hit) { setHoverQ(null); return hideTip(); }
@@ -297,10 +362,11 @@ export function createExperimentsView(root, { store, actions }) {
     return p ? `${ex.input.processes.length} 个进程（${ex.input.source}），quantum=${p.quantum}，levels=[${p.levels.join(',')}]，boost=${p.boost}` : '';
   }
   async function exportPng(key, title) {
-    const el = { a: A, b: B, c: C, d: D }[key].body.querySelector('svg');
+    const el = { a: A, b: B, c: C, d: D, e: E }[key].body.querySelector('svg');
     if (!el) return;
     try {
-      const sub = `${context()}；指标：${key === 'b' ? '四项平均指标' : METRIC_BY_KEY[metric].long}`;
+      const sub = key === 'e' ? describeMixed(store.get().experiments.data.loads.mixed)
+        : `${context()}；指标：${key === 'b' ? '四项平均指标' : METRIC_BY_KEY[metric].long}`;
       const { svg, width, height } = standaloneSvg(el, { title, subtitle: sub });
       await downloadSvgAsPng(svg, width, height, `exp-${key}-${stamp()}.png`);
       toast(`已导出“${title}” PNG`);
@@ -328,6 +394,7 @@ export function createExperimentsView(root, { store, actions }) {
     if (key === 'a') csv = toCsv(['switchCost', ...head], [...data.baseline.map((r) => [0, r.algorithm, ...vals(r)]), ...data.switching.map((r) => [0.5, r.algorithm, ...vals(r)])]);
     else if (key === 'b') csv = toCsv(['quantum', ...METRICS.map((m) => m.long)], data.rr.map((r) => [r.quantum, ...vals(r)]));
     else if (key === 'c') csv = toCsv(['load', ...head], ['cpu', 'io'].flatMap((l) => data.loads[l].comparison.map((r) => [l, r.algorithm, ...vals(r)])));
+    else if (key === 'e') csv = toCsv(['algorithm', ...METRICS.map((m) => m.long), '唤醒次数', '平均唤醒等待'], data.loads.mixed.comparison.map((r) => [r.algorithm, ...vals(r), r.wakeWait?.count ?? '', r.wakeWait?.mean ?? '']));
     else csv = toCsv(['load', 'levels', ...METRICS.map((m) => m.long)], ['cpu', 'io'].flatMap((l) => data.loads[l].mlfq.map((r) => [l, '[' + r.levels.join(' ') + ']', ...vals(r)])));
     downloadText(csv, `exp-${key}-${stamp()}.csv`, 'text/csv');
   }
@@ -346,11 +413,12 @@ export function createExperimentsView(root, { store, actions }) {
     );
     runBtn.textContent = ex.status === 'loading' ? '运行中…' : ex.data ? '重新运行' : '运行全部实验';
     runBtn.disabled = ex.status === 'loading';
-    for (const p of [A, Aside, B, C, D]) p.classList.toggle('busy', ex.status === 'loading');
+    for (const p of PANELS) p.classList.toggle('busy', ex.status === 'loading');
 
     const show = Boolean(ex.data);
     empty.hidden = show;
-    for (const p of [A, Aside, B, C, D]) p.hidden = !show;
+    for (const p of PANELS) p.hidden = !show;
+    E.hidden = !show || !ex.data?.loads?.mixed;
     if (!show) {
       const box = empty.firstElementChild;
       if (ex.status === 'loading') box.replaceChildren(h('strong', '正在运行实验…'), h('span', '后端会依次计算 2 × 7 次对比、20 次 RR 扫描、两组负载与 6 次 MLFQ 模拟'));
@@ -383,6 +451,15 @@ export function createExperimentsView(root, { store, actions }) {
     D.body.innerHTML = d.svg + dataTable(['levels', ...METRICS.flatMap((m) => [`${m.label}（CPU）`, `${m.label}（I/O）`])],
       d.groups.map((g) => [`[${g.levels.join(', ')}]`, ...METRICS.flatMap((m) => [g.cpu[m.key], g.io[m.key]])]));
     D.findings.replaceChildren(...notes.mlfq.map((t) => h('li', t)));
+
+    const mixed = data.loads.mixed;
+    if (mixed) {
+      const e = chartE(mixed, Math.max(320, E.body.clientWidth - 28 || 1100));
+      E.body.innerHTML = `<p class="hint" style="margin:2px 0 8px">${esc(describeMixed(mixed))}</p>` + e.svg +
+        dataTable(['算法', '唤醒次数', '平均唤醒等待', ...METRICS.map((m) => m.long)],
+          mixed.comparison.map((r) => [r.algorithm, r.wakeWait?.count ?? 0, fmtWake(r.wakeWait, 3), ...METRICS.map((m) => r[m.key])]));
+      E.findings.replaceChildren(...notes.mixed.map((t) => h('li', t)));
+    }
   }
 
   let lastW = 0;

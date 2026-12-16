@@ -24,10 +24,16 @@ export function createMetrics(host) {
       return;
     }
     const a = result.averages;
+    const ww = result.wakeWait;
     averages.replaceChildren(
       ...[['turnaround', '平均周转时间'], ['weighted', '平均带权周转'], ['waiting', '平均等待时间'], ['response', '平均响应时间']]
         .map(([k, label]) => h('div.avg', h('span', label), h('b', fmt(a[k], 3)))),
+      ...(ww ? [h('div.avg', { title: 'I/O 结束到同一进程重新获得 CPU 的平均等待，含切换开销；立即分派记为 0' },
+        h('span', '平均唤醒等待'),
+        ww.count ? h('b', fmt(ww.mean, 3)) : h('b.no-sample', '无样本'),
+        h('small', ww.count ? `${ww.count} 次唤醒` : '未启用 I/O 或无唤醒'))] : []),
     );
+    averages.dataset.cols = ww ? '5' : '4';
     const io = hasIo(processes);
     const byPid = new Map(processes.map((p, i) => [p.pid, { ...p, index: i }]));
     const head = ['进程', '到达', '服务', '优先级', ...(io ? ['I/O'] : []), ...COLS.map((c) => c[1])];
@@ -48,7 +54,7 @@ export function createMetrics(host) {
 
     if (check?.ok) {
       verify.className = 'verify ok';
-      verify.replaceChildren(icon('check'), h('span', h('b', '回放校验通过'), `：由事件流复算的首次运行、完成时刻、等待时间与后端结果逐项一致，${result.timeline.length} 段时间线逐段核对 CPU 状态无误。`));
+      verify.replaceChildren(icon('check'), h('span', h('b', '回放校验通过'), `：由事件流复算的首次运行、完成时刻、等待时间${check.wakeChecked ? '与唤醒等待' : ''}与后端结果逐项一致，${result.timeline.length} 段时间线逐段核对 CPU 状态无误。`));
     } else if (check) {
       verify.className = 'verify bad';
       const m = check.mismatches[0];

@@ -94,7 +94,7 @@ function rankText(rank, total) {
 /** 根据实验数据生成可写进报告的结论句（纯数据驱动，不做主观推断）。 */
 export function conclusions(data, key = 'turnaround') {
   const label = METRIC_BY_KEY[key].long;
-  const out = { switching: [], rr: [], loads: [], mlfq: [] };
+  const out = { switching: [], rr: [], loads: [], mlfq: [], mixed: mixedConclusions(data.loads?.mixed) };
 
   const shift = rankShift(data.baseline, data.switching, key);
   const dropped = shift.filter((x) => x.delta > 0).sort((a, b) => b.delta - a.delta);
@@ -148,6 +148,61 @@ export function conclusions(data, key = 'turnaround') {
   return out;
 }
 
+/** 唤醒等待的显示文字：没有样本时为“无样本”。 */
+export function fmtWake(w, digits = 2) {
+  return w && w.count ? fmt(w.mean, digits) : '无样本';
+}
+
+/** 混合负载的工作负载描述（由数据生成，不写死）。 */
+export function describeMixed(mixed) {
+  if (!mixed) return '';
+  const ps = mixed.processes;
+  const groups = new Map();
+  for (const p of ps) {
+    const io = p.ioEvery > 0;
+    const key = io ? `io|${p.service}|${p.ioEvery}|${p.ioDuration}` : `cpu|${p.service}`;
+    groups.set(key, (groups.get(key) ?? 0) + 1);
+  }
+  const parts = [...groups].map(([key, n]) => {
+    const [kind, service, every, dur] = key.split('|');
+    return kind === 'io' ? `${n} 个交互进程（服务 ${service}，每运行 ${every} 阻塞 ${dur}）` : `${n} 个 CPU 进程（服务 ${service}）`;
+  });
+  const arrivals = [...new Set(ps.map((p) => p.arrival))];
+  const when = arrivals.length === 1 ? `全部在 t=${arrivals[0]} 到达` : '到达时刻不同';
+  const pr = mixed.params ?? {};
+  const params = [pr.quantum !== undefined && `quantum=${pr.quantum}`, pr.levels && `levels=[${pr.levels.join(',')}]`, pr.boost !== undefined && `boost=${pr.boost}`, pr.switchCost !== undefined && `switchCost=${pr.switchCost}`].filter(Boolean).join('，');
+  return `${ps.length} 个进程：${parts.join('，')}，${when}；${params}`;
+}
+
+export function mixedConclusions(mixed) {
+  if (!mixed?.comparison?.length) return [];
+  const rows = mixed.comparison;
+  const out = [];
+  const m = rows.find((r) => r.algorithm === 'MLFQ');
+  const rr = rows.find((r) => r.algorithm === 'RR');
+  if (m && rr) {
+    let cmp = '';
+    if (m.wakeWait?.count && rr.wakeWait?.count && rr.wakeWait.mean > 0) {
+      const d = (rr.wakeWait.mean - m.wakeWait.mean) / rr.wakeWait.mean;
+      cmp = d > 0 ? `，MLFQ 比 RR 低 ${fmt(d * 100, 1)}%` : d < 0 ? `，MLFQ 比 RR 高 ${fmt(-d * 100, 1)}%` : '，两者相同';
+    }
+    out.push(`MLFQ 平均唤醒等待 ${fmtWake(m.wakeWait)}（${m.wakeWait?.count ?? 0} 次唤醒），RR 为 ${fmtWake(rr.wakeWait)}（${rr.wakeWait?.count ?? 0} 次）${cmp}；平均响应分别为 ${fmt(m.response)} 与 ${fmt(rr.response)}。`);
+  }
+  const sampled = rows.filter((r) => r.wakeWait?.count);
+  const none = rows.filter((r) => !r.wakeWait?.count);
+  if (sampled.length > 1) {
+    const minWake = Math.min(...sampled.map((r) => r.wakeWait.mean));
+    const resp = rankBy(rows, 'response');
+    const half = Math.ceil(rows.length / 2);
+    const misleading = sampled.filter((r) => Math.abs(r.wakeWait.mean - minWake) < 1e-9 && resp.get(r.algorithm) > half);
+    if (misleading.length) {
+      out.push(`${misleading.map((r) => `${r.algorithm} 的唤醒等待为 ${fmt(r.wakeWait.mean)}，但平均响应为 ${fmt(r.response)}（第 ${resp.get(r.algorithm)}/${rows.length} 名）`).join('；')}。唤醒等待只反映 I/O 结束后的响应，需要与首次响应一起看。`);
+    }
+  }
+  if (none.length) out.push(`${none.map((r) => r.algorithm).join('、')} 没有唤醒样本。`);
+  return out;
+}
+
 const METRIC_KEYS = METRICS.map((m) => m.key);
 const METRIC_HEAD = METRICS.map((m) => m.long);
 
@@ -161,8 +216,13 @@ export function experimentsToCsv(data, context = {}) {
     for (const r of data.loads[load].comparison) rows.push([`load ${load}`, r.algorithm, ...METRIC_KEYS.map((k) => r[k])]);
     for (const r of data.loads[load].mlfq) rows.push([`mlfq ${load}`, '[' + r.levels.join(' ') + ']', ...METRIC_KEYS.map((k) => r[k])]);
   }
+  for (const r of data.loads.mixed?.comparison ?? []) {
+    rows.push(['mixed', r.algorithm, ...METRIC_KEYS.map((k) => r[k]), r.wakeWait?.count ?? '', r.wakeWait?.mean ?? '']);
+  }
+  const width = 2 + METRIC_KEYS.length + 2;
+  const padded = rows.map((r) => [...r, ...Array(width - r.length).fill('')]);
   const comment = context.description ? '# ' + context.description.replace(/[\r\n]+/g, ' ') + '\r\n' : '';
-  return comment + toCsv(['section', 'algorithm / config', ...METRIC_HEAD], rows);
+  return comment + toCsv(['section', 'algorithm / config', ...METRIC_HEAD, '唤醒次数', '平均唤醒等待'], padded);
 }
 
 export function comparisonToCsv(rows) {

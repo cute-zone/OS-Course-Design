@@ -133,12 +133,23 @@ export function createReplay({ processes, result, levels = null }) {
   const checkpoints = [];
   const lanes = new Map(pids.map((p) => [p, { ready: [], blocked: [], dispatches: [] }]));
   const dispatches = [];
+  // I/O 唤醒等待：同一进程的每次 wake 与其后第一次 dispatch 配对（与后端 wakeWait 的定义一致）
+  const pendingWake = new Map();
+  const wakeWaits = [];
+  const wakeWaitByEvent = new Map();
   let state = initialState(pids);
   checkpoints.push(cloneState(state));
   const openReady = new Map();
   events.forEach((ev, i) => {
+    if (ev.reason === 'wake') pendingWake.set(ev.pid, ev.time);
     if (ev.reason === 'dispatch') {
       dispatches.push(ev);
+      if (pendingWake.has(ev.pid)) {
+        const wait = ev.time - pendingWake.get(ev.pid);
+        wakeWaits.push({ pid: ev.pid, wake: pendingWake.get(ev.pid), dispatch: ev.time, wait, index: i });
+        wakeWaitByEvent.set(i, wait);
+        pendingWake.delete(ev.pid);
+      }
       if (openReady.has(ev.pid)) {
         const [start, level] = openReady.get(ev.pid);
         if (ev.time > start) lanes.get(ev.pid).ready.push({ start, end: ev.time, level });
@@ -294,6 +305,10 @@ export function createReplay({ processes, result, levels = null }) {
     lanes,
     runs,
     dispatches,
+    wakeWaits,
+    wakeWaitByEvent,
+    wakeWait: summarizeWakeWaits(wakeWaits),
+    backendWakeWait: result.wakeWait ?? null,
     anomalies,
     finalState,
     snapshot,
@@ -308,6 +323,11 @@ export function createReplay({ processes, result, levels = null }) {
     start: () => ({ time: 0, applied: 0 }),
     end: () => ({ time: duration, applied: events.length }),
   };
+}
+
+/** 与后端相同的汇总口径：没有唤醒时 mean 为 null（界面显示“无样本”）。 */
+export function summarizeWakeWaits(list) {
+  return { count: list.length, mean: list.length ? list.reduce((t, w) => t + w.wait, 0) / list.length : null };
 }
 
 /**
@@ -348,7 +368,18 @@ export function verifyReplay(replay, rows) {
       mismatches.push({ pid: null, field: 'timeline', expected: `idle@${seg.start} 时就绪队列为空`, actual: s.ready.join(',') });
     }
   }
+  const bw = replay.backendWakeWait;
+  let wakeChecked = false;
+  if (bw) {
+    wakeChecked = true;
+    const mine = replay.wakeWait;
+    const sameMean = bw.mean === null ? mine.mean === null : mine.mean !== null && Math.abs(bw.mean - mine.mean) < 1e-9;
+    if (bw.count !== mine.count || !sameMean) {
+      mismatches.push({ pid: null, field: 'wakeWait', expected: `${bw.count} 次，均值 ${bw.mean}`, actual: `${mine.count} 次，均值 ${mine.mean}` });
+    }
+  }
   return {
+    wakeChecked,
     ok: mismatches.length === 0 && replay.anomalies.length === 0,
     mismatches,
     anomalies: replay.anomalies,

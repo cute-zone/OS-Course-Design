@@ -539,3 +539,10 @@ table.data tbody tr:hover td { background: var(--well); }
 .inc-bar { display: inline-block; width: 54px; height: 6px; border-radius: 3px; background: var(--well-2); overflow: hidden; }
 .inc-bar i { display: block; height: 100%; background: var(--ink-2); border-radius: 3px; }
 .panel.stale { opacity: .38; pointer-events: none; filter: grayscale(.6); }
+.averages[data-cols='5'] { grid-template-columns: repeat(5, 1fr); }
+.avg small { display: block; font-size: var(--t-11); color: var(--ink-3); margin-top: 1px; }
+.avg b.no-sample { color: var(--ink-3); font-weight: 500; font-size: var(--t-16); line-height: 30px; }
+.exp-e { grid-column: 1 / -1; }
+@media (max-width: 960px) {
+  .averages[data-cols='5'] { grid-template-columns: repeat(2, 1fr); }
+}

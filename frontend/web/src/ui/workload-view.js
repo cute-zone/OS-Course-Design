@@ -141,7 +141,11 @@ export function createWorkloadView(root, { store, actions }) {
 
   function markErrors(processes) {
     const { errors } = validateProcesses(processes);
-    for (const el of tableWrap.querySelectorAll('input[data-field]')) el.removeAttribute('aria-invalid');
+    // 每次重新校验都清掉上一次的红框与错误提示，避免改回有效值后仍残留旧信息
+    for (const el of tableWrap.querySelectorAll('input[data-field]')) {
+      el.removeAttribute('aria-invalid');
+      el.removeAttribute('title');
+    }
     for (const tr of tableWrap.querySelectorAll('tr.has-error')) tr.classList.remove('has-error');
     for (const e of errors) {
       if (e.row < 0) continue;

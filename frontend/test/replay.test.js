@@ -186,6 +186,50 @@ test('校验能发现被篡改的数据', () => {
   assert.deepEqual(v2.mismatches.map((m) => [m.pid, m.field]), [['B', 'waiting']]);
 });
 
+test('I/O 唤醒等待：由 wake 与其后第一次 dispatch 配对，与后端 wakeWait 一致', () => {
+  // 与 backend/scheduler.test.js 的算例相同：X 在 2 阻塞、3 唤醒，Y 运行 2.5–3.5，X 在 4 才重新上 CPU
+  const procs = [
+    { pid: 'X', arrival: 0, service: 3, priority: 0, ioEvery: 2, ioDuration: 1 },
+    { pid: 'Y', arrival: 2, service: 4, priority: 0, ioEvery: 0, ioDuration: 0 },
+  ];
+  const { result, replay } = run('RR', procs, { quantum: 1, switchCost: 0.5 });
+  assert.deepEqual(result.wakeWait, { count: 1, mean: 1 });
+  assert.deepEqual(replay.wakeWaits.map(({ pid, wake, dispatch, wait }) => ({ pid, wake, dispatch, wait })), [{ pid: 'X', wake: 3, dispatch: 4, wait: 1 }]);
+  assert.deepEqual(replay.wakeWait, { count: 1, mean: 1 });
+  assert.equal(replay.wakeWaitByEvent.get(replay.wakeWaits[0].index), 1);
+  const v = verifyReplay(replay, result.rows);
+  assert.equal(v.ok, true);
+  assert.equal(v.wakeChecked, true);
+  // 没有 I/O：无样本
+  const plain = run('RR');
+  assert.deepEqual(plain.replay.wakeWait, { count: 0, mean: null });
+  assert.equal(verifyReplay(plain.replay, plain.result.rows).ok, true);
+});
+
+test('混合负载样例：回放复算的唤醒等待与后端逐项一致（RR 225/33，MLFQ 87/33）', () => {
+  const { experiments } = require('../../backend/server.js');
+  const mixed = experiments({ processes: ABC }).loads.mixed;
+  const procs = mixed.processes.map((p) => ({ priority: 0, ...p }));
+  for (const algorithm of ALGORITHMS) {
+    const { result, replay } = run(algorithm, procs, mixed.params);
+    assert.equal(replay.wakeWait.count, 33, algorithm);
+    assert.deepEqual(result.wakeWait.count, 33);
+    assert.ok(Math.abs(replay.wakeWait.mean - result.wakeWait.mean) < 1e-9, algorithm);
+    assert.equal(verifyReplay(replay, result.rows).ok, true, algorithm);
+  }
+  assert.ok(Math.abs(run('RR', procs, mixed.params).replay.wakeWait.mean - 225 / 33) < 1e-9);
+  assert.ok(Math.abs(run('MLFQ', procs, mixed.params).replay.wakeWait.mean - 87 / 33) < 1e-9);
+});
+
+test('后端 wakeWait 与事件流不符时校验报错', () => {
+  const procs = [{ pid: 'A', arrival: 0, service: 6, priority: 2, ioEvery: 2, ioDuration: 3 }];
+  const { result } = run('RR', procs);
+  const replay = createReplay({ processes: procs, result: { ...result, wakeWait: { count: 2, mean: 0.5 } } });
+  const v = verifyReplay(replay, result.rows);
+  assert.equal(v.ok, false);
+  assert.deepEqual(v.mismatches.map((m) => m.field), ['wakeWait']);
+});
+
 test('事件到五状态模型转换边的映射', () => {
   assert.deepEqual(transitionOf('arrival'), ['incoming', 'ready']);
   assert.deepEqual(transitionOf('preempt'), ['cpu', 'ready']);

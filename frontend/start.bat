@@ -1,11 +1,14 @@
 @echo off
+rem Keep every line before "chcp 65001" ASCII-only. Save as UTF-8 without BOM, CRLF.
 chcp 65001 >nul
-title 璋冨害鍙?- S2 澶勭悊鏈鸿皟搴︽ā鎷熶笌閲忓寲璇勪环
+rem 一键启动前后端并打开浏览器
+title 调度台 - S2 处理机调度模拟与量化评价
 cd /d "%~dp0.."
 
 where node >nul 2>nul
 if errorlevel 1 (
-  echo 鏈娴嬪埌 Node.js锛岃鍏堝畨瑁?Node.js 22 鍙婁互涓婄増鏈紙鎺ㄨ崘 24锛夈€?  pause
+  echo 未检测到 Node.js，请先安装 Node.js 22 及以上版本（推荐 24）。
+  pause
   exit /b 1
 )
 

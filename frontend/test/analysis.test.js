@@ -1,7 +1,7 @@
 // 实验数据分析：排名、拐点、结论文字与导出
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { rankBy, rankShift, argmin, kneeIndex, rrSummary, conclusions, experimentsToCsv, metricsToCsv, metricsToMarkdown, fmt } from '../web/src/model/analysis.js';
+import { rankBy, rankShift, argmin, kneeIndex, rrSummary, conclusions, experimentsToCsv, metricsToCsv, metricsToMarkdown, fmt, fmtWake, describeMixed, mixedConclusions } from '../web/src/model/analysis.js';
 import { inTeachingOrder, ALGORITHMS } from '../web/src/model/constants.js';
 
 const row = (algorithm, turnaround) => ({ algorithm, turnaround, weighted: turnaround / 4, waiting: turnaround - 4, response: turnaround / 2 });
@@ -100,4 +100,43 @@ test('零基准响应时间增加时不误报 +0%', () => {
   const notes = conclusions(zeroBase, 'response');
   assert.match(notes.switching.join(''), /MLFQ 0 → 0\.5（\+0\.5）/);
   assert.doesNotMatch(notes.switching.join(''), /\+0%/);
+});
+
+const mixed = {
+  processes: [
+    ...[1, 2, 3].map((i) => ({ pid: 'P' + i, arrival: 0, service: 80, priority: 0, ioEvery: 0, ioDuration: 0 })),
+    ...[4, 5, 6].map((i) => ({ pid: 'P' + i, arrival: 0, service: 12, priority: 0, ioEvery: 1, ioDuration: 3 })),
+  ],
+  params: { quantum: 2, levels: [1, 2, 4], boost: 20, switchCost: 0 },
+  comparison: ALGORITHMS.map((a) => ({
+    ...row(a, 200),
+    response: { FCFS: 160.5, MLFQ: 2.5, RR: 4.5 }[a] ?? 40,
+    wakeWait: a === 'PRIORITY' ? { count: 0, mean: null } : { count: 33, mean: { FCFS: 0, MLFQ: 87 / 33, RR: 225 / 33 }[a] ?? 10 },
+  })),
+};
+
+test('唤醒等待：无样本显示与混合负载描述', () => {
+  assert.equal(fmtWake({ count: 0, mean: null }), '无样本');
+  assert.equal(fmtWake(undefined), '无样本');
+  assert.equal(fmtWake({ count: 33, mean: 87 / 33 }, 3), '2.636');
+  assert.equal(fmtWake({ count: 2, mean: 0 }), '0', '立即分派的等待记为 0，不是无样本');
+  assert.equal(describeMixed(mixed), '6 个进程：3 个 CPU 进程（服务 80），3 个交互进程（服务 12，每运行 1 阻塞 3），全部在 t=0 到达；quantum=2，levels=[1,2,4]，boost=20，switchCost=0');
+});
+
+test('混合负载结论：MLFQ 与 RR 对比、唤醒等待为 0 但响应很差的提醒、无样本算法', () => {
+  const notes = mixedConclusions(mixed);
+  assert.match(notes[0], /MLFQ 平均唤醒等待 2\.64（33 次唤醒），RR 为 6\.82（33 次），MLFQ 比 RR 低 61\.3%；平均响应分别为 2\.5 与 4\.5/);
+  assert.match(notes.join(''), /FCFS 的唤醒等待为 0，但平均响应为 160\.5（第 7\/7 名）/);
+  assert.match(notes.join(''), /PRIORITY 没有唤醒样本/);
+  assert.deepEqual(conclusions({ ...experiments, loads: { ...experiments.loads, mixed } }).mixed, notes);
+  assert.deepEqual(mixedConclusions(undefined), []);
+});
+
+test('实验 CSV 追加混合负载分节与唤醒列，各行列数一致', () => {
+  const csv = experimentsToCsv({ ...experiments, loads: { ...experiments.loads, mixed } });
+  const lines = csv.trim().split('\r\n');
+  assert.ok(lines[0].endsWith(',唤醒次数,平均唤醒等待'));
+  assert.equal(lines.filter((l) => l.startsWith('mixed,')).length, 7);
+  assert.ok(lines.includes('mixed,PRIORITY,200,50,196,40,0,'));
+  assert.equal(new Set(lines.map((l) => l.split(',').length)).size, 1);
 });

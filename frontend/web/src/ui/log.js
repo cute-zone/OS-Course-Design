@@ -25,6 +25,7 @@ function rowText(ev, replay) {
   const sw = `<span class="sw" style="background:${processStyle(idx).fill}"></span>`;
   let extra = '';
   if (ev.reason === 'block') extra = `，至 ${fmtT(ev.until)}`;
+  else if (ev.reason === 'dispatch' && replay.wakeWaitByEvent?.has(ev.index)) extra = `，唤醒后等待 ${fmtT(replay.wakeWaitByEvent.get(ev.index))}`;
   else if (replay.levels && ev.level !== undefined && ev.reason !== 'boost') extra = ` · Q${ev.level}`;
   return `${sw}<span class="pid">${esc(ev.pid)}</span> ${reason}${extra}`;
 }
