@@ -2,6 +2,8 @@
 
 ## S2 处理机调度模拟与量化评价
 
+**✅ 后端已完工** · 2026-12-16 · [后端复测记录](docs/acceptance/README.md#后端完工复测)
+
 以优秀档为目标。按前后端分工，接口变更、测试结果和联调问题记录在 [conversation #1](https://github.com/cute-zone/OS-Course-Design/issues/1)。
 
 | 成员 | 范围 | 实现与交付 |
@@ -18,6 +20,12 @@
 3. 步骤 05。前端使用下方算例逐项核对七种算法的甘特图、单步状态与表格。空闲、切换和运行独立展示。双方在 #1 记录差异，修复后复测。
 4. 步骤 06–08。后端提供固定 10 个进程的七算法对比、RR 时间片扫描、切换开销和负载实验。前端展示对比表、曲线和 MLFQ 参数差异。双方记录可复现的输入、配置、截图和结论。
 5. 报告按模块撰写。cute-zone 负责模型、时钟方案比较、算法与测试，NeriWST 负责交互设计、可视化与演示。双方共同分析实验结果，各自总结，cute-zone 汇总。
+
+### I/O 唤醒等待接口
+
+- `POST /api/simulate` 的顶层和 `POST /api/compare` 的每一行都返回 `wakeWait`。其中 `count` 为唤醒次数，`mean` 为唤醒到同一进程首次重新获得 CPU 的平均等待时间，含切换开销。没有唤醒时返回 `{"count":0,"mean":null}`，请显示“无样本”。立即分派的等待为 0。
+- `POST /api/experiments` 仍按原格式传入工作负载。新增的 `loads.mixed` 独立使用固定六进程样例，返回 `processes`、`params` 和 `comparison`。每行可读取 `algorithm`、`response`、`wakeWait.count` 和 `wakeWait.mean`。参数沿用请求中的 quantum、levels、boost 和 switchCost，省略时使用默认值。
+- 自定义混合负载可直接调用 `/api/compare`。原有 CPU 和 I/O 两组实验及指标表保持不变。
 
 ### 启动与接口
 

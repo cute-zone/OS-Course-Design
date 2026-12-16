@@ -79,6 +79,33 @@ test('work conservation and waiting for all policies',()=>{
     }
   }
 });
+test('no wake is distinct from immediate dispatch after I/O',()=>{
+  const job={pid:'X',arrival:0,service:3};
+  const run=p=>simulate({algorithm:'RR',quantum:1,processes:[p]}).wakeWait;
+  assert.deepEqual(run(job),{count:0,mean:null});
+  assert.deepEqual(run({...job,ioEvery:1,ioDuration:2}),{count:2,mean:0});
+});
+test('wake waiting includes switch time but excludes later RR redispatches',()=>{
+  const opts={algorithm:'RR',quantum:1,switchCost:0.5,processes:[
+    {pid:'X',arrival:0,service:3,ioEvery:2,ioDuration:1},
+    {pid:'Y',arrival:2,service:4}
+  ]};
+  // X blocks at 2 and wakes at 3. Y runs 2.5–3.5, X starts at 4.
+  for(const trace of [true,false])
+    assert.deepEqual(simulate(opts,trace).wakeWait,{count:1,mean:1});
+});
+test('mixed workload responds to boost, cost and arrival order',()=>{
+  const {experiments}=require('./server');
+  const run=opts=>experiments({processes,...opts}).loads.mixed;
+  const base=run({});
+  const get=(load,algorithm)=>load.comparison.find(row=>row.algorithm===algorithm).wakeWait;
+  assert.deepEqual(get(base,'RR'),{count:33,mean:225/33});
+  assert.deepEqual(get(base,'MLFQ'),{count:33,mean:87/33});
+  assert.equal(get(run({boost:10}),'MLFQ').mean,137/33);
+  assert.equal(get(run({switchCost:0.5}),'MLFQ').mean,230.5/33);
+  const reordered=base.processes.map(p=>({...p,arrival:p.ioEvery?0:2}));
+  assert.equal(simulate({processes:reordered,algorithm:'MLFQ'}).wakeWait.mean,92/33);
+});
 test('HTTP endpoints and invalid data',async t=>{
   const server=createServer();
   await new Promise((resolve,reject)=>server.on('error',reject).listen(0,'127.0.0.1',resolve));
@@ -91,10 +118,19 @@ test('HTTP endpoints and invalid data',async t=>{
   }
   const data=await post('generate',{});
   assert.deepEqual(data,generate({}));
-  assert.equal((await post('simulate',{...data,algorithm:'RR'})).rows.length,10);
-  assert.equal((await post('compare',data)).length,7);
+  const single=await post('simulate',{...data,algorithm:'RR'});
+  assert.equal(single.rows.length,10);
+  assert.deepEqual(single.wakeWait,{count:0,mean:null});
+  const comparison=await post('compare',data);
+  assert.equal(comparison.length,7);
+  for(const row of comparison) assert.deepEqual(row.wakeWait,single.wakeWait);
   const result=await post('experiments',data);
   assert.equal(result.rr.length,20);
   assert.equal(result.loads.io.mlfq.length,3);
+  const mixed=result.loads.mixed;
+  assert.equal(mixed.processes.length,6);
+  assert.equal(mixed.comparison.length,7);
+  assert.deepEqual(await post('compare',{processes:mixed.processes,...mixed.params}),mixed.comparison);
+  for(const row of mixed.comparison) assert.equal(row.wakeWait.count,33);
   await post('simulate',{processes,algorithm:'RR',quantum:0},400);
 });

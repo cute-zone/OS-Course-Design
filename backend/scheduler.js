@@ -17,7 +17,7 @@ function model(input) {
     integer(ioDuration,0,10000,'ioDuration');
     assert(!!ioEvery===!!ioDuration,'I/O 参数需同时启用');
     return {pid,arrival,service,priority,ioEvery,ioDuration,index,
-      state:'new',wake:2*arrival,ran:0,left:2*service,wait:0,first:null,end:null,level:0,used:0};
+      state:'new',wake:2*arrival,pendingWake:null,ran:0,left:2*service,wait:0,first:null,end:null,level:0,used:0};
   });
 }
 
@@ -48,7 +48,9 @@ function simulate({processes, algorithm, quantum=2, switchCost=0, levels=[1,2,4]
   const policy=policies[algorithm];
   const ready=[], timeline=[], events=[];
   let t=0, running=null, previous=null, done=0, cost=0;
+  let wakeCount=0, wakeTicks=0;
   function enqueue(p, reason) {
+    if(reason==='wake') p.pendingWake=t;
     p.state='ready';
     ready.push(p);
     if(trace) events.push({time:t/2,pid:p.pid,reason,level:p.level});
@@ -87,6 +89,12 @@ function simulate({processes, algorithm, quantum=2, switchCost=0, levels=[1,2,4]
         running=ready.splice(ready.indexOf(best),1)[0];
         running.state='running';
         running.first??=t;
+        // Count only the first actual dispatch after each wake, including switch time.
+        if(running.pendingWake!==null) {
+          wakeTicks+=t-running.pendingWake;
+          wakeCount++;
+          running.pendingWake=null;
+        }
         if(trace) events.push({time:t/2,pid:running.pid,reason:'dispatch',level:running.level});
       }
     }
@@ -116,6 +124,7 @@ function simulate({processes, algorithm, quantum=2, switchCost=0, levels=[1,2,4]
   const averages={};
   for(const key of ['turnaround','weighted','waiting','response'])
     averages[key]=rows.reduce((s,p)=>s+p[key],0)/rows.length;
-  return {algorithm,rows,averages,timeline,events};
+  const wakeWait={count:wakeCount,mean:wakeCount?wakeTicks/(2*wakeCount):null};
+  return {algorithm,rows,averages,timeline,events,wakeWait};
 }
 module.exports={simulate,model,policies,integer};

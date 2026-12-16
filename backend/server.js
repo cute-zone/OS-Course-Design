@@ -20,24 +20,35 @@ function generate({count=10,seed=42,arrival=[0,10],service=[1,10],distribution='
     pid:'P'+(i+1),arrival:draw(arrival,0),service:draw(service,1),priority:draw([1,5],1)
   }))};
 }
-function compare(input) {
-  return Object.keys(policies).map(algorithm=>({
-    algorithm,...simulate({...input,algorithm},false).averages
+function compare(input, includeWake=true) {
+  return Object.keys(policies).map(algorithm=>{
+    const {averages,wakeWait}=simulate({...input,algorithm},false);
+    return includeWake ? {algorithm,...averages,wakeWait} : {algorithm,...averages};
+  });
+}
+// Keep this benchmark independent of the editable workload so results are reproducible.
+function mixedLoad({quantum=2,levels=[1,2,4],boost=20,switchCost=0}) {
+  const processes=Array.from({length:6},(_,i)=>({
+    pid:'P'+(i+1),arrival:0,service:i<3?80:12,priority:0,
+    ioEvery:i<3?0:1,ioDuration:i<3?0:3
   }));
+  const params={quantum,levels,boost,switchCost};
+  return {processes,params,comparison:compare({processes,...params})};
 }
 function experiments(input) {
-  const baseline=compare({...input,switchCost:0});
-  const switching=compare({...input,switchCost:0.5});
+  const baseline=compare({...input,switchCost:0},false);
+  const switching=compare({...input,switchCost:0.5},false);
   const rr=Array.from({length:20},(_,i)=>({quantum:i+1,
     ...simulate({...input,algorithm:'RR',quantum:i+1,switchCost:0},false).averages}));
   const loads={};
   for(const [name,ioEvery,ioDuration] of [['cpu',0,0],['io',2,3]]) {
     const processes=input.processes.map(p=>({...p,ioEvery,ioDuration}));
     const opts={...input,processes,switchCost:0};
-    loads[name]={comparison:compare(opts),mlfq:[[1,2,4],[2,4,8],[1,2,4,8]].map(levels=>({
+    loads[name]={comparison:compare(opts,false),mlfq:[[1,2,4],[2,4,8],[1,2,4,8]].map(levels=>({
       levels,...simulate({...opts,algorithm:'MLFQ',levels},false).averages
     }))};
   }
+  loads.mixed=mixedLoad(input);
   return {baseline,switching,rr,loads};
 }
 const routes=new Map([
