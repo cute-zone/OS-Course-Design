@@ -1,34 +1,56 @@
 # OS-Course-Design
-The code repository of OS course design 
 
-## S2 双人分工与验收
+## S2 处理机调度模拟与量化评价
 
-目标为优秀档。按下表从上到下推进。两人通过 [conversation #1](../../issues/1) 记录接口约定、测试结果和待解决的问题。
+以优秀档为目标。按前后端分工，接口变更、测试结果和联调问题记录在 [conversation #1](https://github.com/cute-zone/OS-Course-Design/issues/1)。
 
-| 任务书步骤 | cute-zone | NeriWST |
+| 成员 | 范围 | 实现与交付 |
 | --- | --- | --- |
-| 01 统一数据模型 | 定义进程字段、状态转换和调度事件 | 设计手动、文件和随机输入格式，准备共用的 3 进程算例 |
-| 02 确定时钟 | 比较逐 tick 与事件驱动的复杂度，设计整数时钟 | 核对时间单位、同刻事件顺序和边界样例，确保能表示 0.5 单位切换开销 |
-| 03 搭建调度框架 | 实现就绪队列、运行与回收、抢占接口、切换开销和 I/O 阻塞唤醒 | 实现三种输入和校验，支持配置随机进程数及到达、服务时间分布，编写轨迹比对测试 |
-| 04 逐个实现算法 | FCFS、SRTN、RR、MLFQ | SJF、静态优先级、HRRN |
-| 05 统计与演示 | 输出逐进程指标和各算法平均值，联调调度事件 | 实现交互界面、单步演示、甘特图和算法对比表，区分运行、空闲和切换 |
-| 06 固定负载实验 | 用固定的 10 个进程跑全部算法，核对两种平均周转时间 | 绘制对比图，分析 SJF 与 FCFS 的差异及 RR 片长的影响 |
-| 07 时间片与开销实验 | 对全部算法比较切换开销为 0 和 0.5 时的排名 | 扫描 RR 时间片 1–20，绘制平均周转时间曲线，判断有无明显拐点 |
-| 08 负载与参数实验 | 对比 MLFQ 的队列数、各级时间片及提升周期，记录降级规则 | 构造 CPU 密集和 I/O 密集负载，比较响应与等待时间，分析 MLFQ 对交互进程的影响 |
+| cute-zone | 后端 `backend/` | 进程模型、时钟、调度框架、全部七种算法、I/O 与切换开销、随机生成、指标统计、实验数据、接口及自动化测试 |
+| NeriWST | 前端 `frontend/` | 手动录入、文件解析、随机参数表单、算法参数控制、单步播放、就绪队列、甘特图、指标表、实验曲线、错误提示及界面测试 |
 
-### 第 04 步的验收顺序
+### 开发与验收顺序
 
-FCFS → SJF → SRTN → RR → 静态优先级 → HRRN → MLFQ。每次只推进一种算法，**当前算法通过后再开始下一种**。
+1. 步骤 01–03。后端统一模型和时钟，提供调度框架。前端按下方 JSON 格式传入进程，按时间轴和事件回放，避免重复实现调度逻辑。
+2. 步骤 04。后端按 FCFS → SJF → SRTN → RR → PRIORITY → HRRN → MLFQ 的顺序逐个验算。每次用相同的三个进程核对执行顺序、首次运行时刻、完成时刻、各项指标和均值，边界测试和已有回归测试通过后再继续。
+3. 步骤 05。前端使用下方算例逐项核对七种算法的甘特图、单步状态与表格。空闲、切换和运行独立展示。双方在 #1 记录差异，修复后复测。
+4. 步骤 06–08。后端提供固定 10 个进程的七算法对比、RR 时间片扫描、切换开销和负载实验。前端展示对比表、曲线和 MLFQ 参数差异。双方记录可复现的输入、配置、截图和结论。
+5. 报告按模块撰写。cute-zone 负责模型、时钟方案比较、算法与测试，NeriWST 负责交互设计、可视化与演示。双方共同分析实验结果，各自总结，cute-zone 汇总。
 
-1. 负责人提交实现和测试，注明输入、参数、同值时的选择规则及提交号。除共用算例外，补充对应的边界测试，如抢占、时间片到期或队列提升。
-2. 另一人用同一组 3 个进程独立手算，逐项核对运行顺序、首次运行与完成时刻、周转时间、带权周转时间、等待时间、响应时间及均值。
-3. 在 #1 记录预期值、实测值和复核结论。有差异时先修复并回归测试已通过的算法。第 05 步接入正式统计模块后，重跑七组验收用例。
+### 启动与接口
 
-### 报告与答辩
+使用 Node.js 24，无需安装第三方依赖。在仓库根目录分别运行以下命令。
 
-- **cute-zone** 负责题目要求、系统构建过程中的模型与调度框架、本人算法、切换开销及 MLFQ 参数分析，汇总报告并准备调度过程演示。
-- **NeriWST** 负责输入与交互设计、本人算法、固定负载对比、RR 曲线及负载敏感性分析，整理图表并准备单步演示。
-- **双方** 各自保存可复现的输入、参数、原始结果与截图，撰写总结与思考，交叉核对报告中的数据与程序输出。
+```sh
+node --test --test-isolation=none backend/scheduler.test.js
+node backend/server.js
+```
+
+前端从本机 HTTP 开发服务器访问 `http://127.0.0.1:8787`，使用 POST 和 `Content-Type: application/json`。参数不合法时返回 400 和 `{"error":"原因"}`。
+
+| 路径 | 请求 | 响应 |
+| --- | --- | --- |
+| `/api/generate` | `{"count":10,"seed":42,"arrival":[0,10],"service":[1,10],"distribution":"uniform"}`，也可传 `{}` 使用默认值。支持 uniform、triangular | `{processes}`，可直接用于对比和实验 |
+| `/api/simulate` | 下方示例，algorithm 从步骤 04 中选择 | `{algorithm,rows,averages,timeline,events}` |
+| `/api/compare` | 同模拟请求，省略 algorithm | 七行 `{algorithm,turnaround,weighted,waiting,response}`，数值为平均值 |
+| `/api/experiments` | 同对比请求，传入固定 10 个进程 | baseline 和 switching 为开销 0 和 0.5 的对比表。rr 为时间片 1–20 的均值及 quantum。loads.cpu 和 loads.io 各含 comparison 与 mlfq，后者附 levels |
+
+```json
+{
+  "algorithm": "RR", "quantum": 2, "switchCost": 0, "levels": [1,2,4], "boost": 20,
+  "processes": [
+    {"pid":"A","arrival":0,"service":6,"priority":2},
+    {"pid":"B","arrival":1,"service":4,"priority":1},
+    {"pid":"C","arrival":2,"service":1,"priority":3}
+  ]
+}
+```
+
+- 进程数 1–100。pid 为唯一非空字符串，arrival 为非负整数，service 为正整数。可选 ioEvery、ioDuration 同时为正整数，表示每运行若干单位后阻塞的时长。负载实验固定使用 CPU 无阻塞和每运行 2 单位阻塞 3 单位两组。
+- 时间以外部单位展示，内部每 tick 为 0.5。switchCost 为 0–10 的半单位倍数，仅从一个进程直接切到另一进程时计费。切换结束时重新选取。静态优先级非抢占，数字越小越优先。同值按就绪顺序，先处理到达与唤醒，再让时间片耗尽者入队。
+- MLFQ 的 levels 是从高到低各队列的递增时间片，用完降一级，最低级轮转。高层抢占时保留已用片长，每隔 boost 个时间单位全体回到最高级。
+- rows 每行含 pid、first、completion、turnaround、weighted、waiting、response。averages 给出后四项均值。等待时间排除 I/O 阻塞。timeline 使用左闭右开区间 start、end，kind 为 run、idle 或 switch，运行段附 pid 和 level（从 0 起）。events 按 time 排列，reason 取 arrival、wake、dispatch、expiry、preempt、block、complete、boost、resetLevels。相邻同进程运行段可能合并，单步播放以事件和时钟为准。
+- 示例 RR 时间轴为 A[0,2) → B[2,4) → C[4,5) → A[5,7) → B[7,9) → A[9,11)。三个进程按输入顺序完成时刻为 11、9、5。
 
 ## 任务书摘录
 
