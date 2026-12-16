@@ -1,0 +1,490 @@
+{
+  "input": {
+    "processes": [
+      {
+        "pid": "P1",
+        "arrival": 2,
+        "service": 1,
+        "priority": 3
+      },
+      {
+        "pid": "P2",
+        "arrival": 2,
+        "service": 4,
+        "priority": 1
+      },
+      {
+        "pid": "P3",
+        "arrival": 4,
+        "service": 2,
+        "priority": 5
+      },
+      {
+        "pid": "P4",
+        "arrival": 10,
+        "service": 9,
+        "priority": 3
+      },
+      {
+        "pid": "P5",
+        "arrival": 7,
+        "service": 9,
+        "priority": 3
+      },
+      {
+        "pid": "P6",
+        "arrival": 0,
+        "service": 2,
+        "priority": 5
+      },
+      {
+        "pid": "P7",
+        "arrival": 10,
+        "service": 9,
+        "priority": 3
+      },
+      {
+        "pid": "P8",
+        "arrival": 1,
+        "service": 6,
+        "priority": 2
+      },
+      {
+        "pid": "P9",
+        "arrival": 10,
+        "service": 9,
+        "priority": 1
+      },
+      {
+        "pid": "P10",
+        "arrival": 9,
+        "service": 5,
+        "priority": 1
+      }
+    ]
+  },
+  "baseline": [
+    {
+      "algorithm": "MLFQ",
+      "turnaround": 27.9,
+      "weighted": 4.591111111111111,
+      "waiting": 22.3,
+      "response": 0.4
+    },
+    {
+      "algorithm": "HRRN",
+      "turnaround": 18,
+      "weighted": 3.2894444444444444,
+      "waiting": 12.4,
+      "response": 12.4
+    },
+    {
+      "algorithm": "PRIORITY",
+      "turnaround": 22.6,
+      "weighted": 7.021111111111109,
+      "waiting": 17,
+      "response": 17
+    },
+    {
+      "algorithm": "RR",
+      "turnaround": 25.7,
+      "weighted": 3.966111111111111,
+      "waiting": 20.1,
+      "response": 4.6
+    },
+    {
+      "algorithm": "SRTN",
+      "turnaround": 16.9,
+      "weighted": 2.3694444444444445,
+      "waiting": 11.3,
+      "response": 11.1
+    },
+    {
+      "algorithm": "SJF",
+      "turnaround": 17,
+      "weighted": 2.469444444444444,
+      "waiting": 11.4,
+      "response": 11.4
+    },
+    {
+      "algorithm": "FCFS",
+      "turnaround": 18.6,
+      "weighted": 3.5638888888888887,
+      "waiting": 13,
+      "response": 13
+    }
+  ],
+  "switching": [
+    {
+      "algorithm": "MLFQ",
+      "turnaround": 44.3,
+      "weighted": 7.666388888888889,
+      "waiting": 38.7,
+      "response": 1.25
+    },
+    {
+      "algorithm": "HRRN",
+      "turnaround": 19.75,
+      "weighted": 3.1144444444444446,
+      "waiting": 14.15,
+      "response": 14.15
+    },
+    {
+      "algorithm": "PRIORITY",
+      "turnaround": 24.85,
+      "weighted": 7.694166666666666,
+      "waiting": 19.25,
+      "response": 19.25
+    },
+    {
+      "algorithm": "RR",
+      "turnaround": 33.6,
+      "weighted": 5.176944444444445,
+      "waiting": 28,
+      "response": 7.3
+    },
+    {
+      "algorithm": "SRTN",
+      "turnaround": 19.05,
+      "weighted": 2.705277777777778,
+      "waiting": 13.45,
+      "response": 13.45
+    },
+    {
+      "algorithm": "SJF",
+      "turnaround": 19.05,
+      "weighted": 2.705277777777778,
+      "waiting": 13.45,
+      "response": 13.45
+    },
+    {
+      "algorithm": "FCFS",
+      "turnaround": 20.85,
+      "weighted": 4.030833333333333,
+      "waiting": 15.25,
+      "response": 15.25
+    }
+  ],
+  "rr": [
+    {
+      "quantum": 1,
+      "turnaround": 26.4,
+      "weighted": 4.129444444444444,
+      "waiting": 20.8,
+      "response": 2.5
+    },
+    {
+      "quantum": 2,
+      "turnaround": 25.7,
+      "weighted": 3.966111111111111,
+      "waiting": 20.1,
+      "response": 4.6
+    },
+    {
+      "quantum": 3,
+      "turnaround": 24,
+      "weighted": 3.9394444444444447,
+      "waiting": 18.4,
+      "response": 7
+    },
+    {
+      "quantum": 4,
+      "turnaround": 25.1,
+      "weighted": 4.139444444444445,
+      "waiting": 19.5,
+      "response": 8.6
+    },
+    {
+      "quantum": 5,
+      "turnaround": 22.6,
+      "weighted": 3.8977777777777782,
+      "waiting": 17,
+      "response": 9.8
+    },
+    {
+      "quantum": 6,
+      "turnaround": 22.4,
+      "weighted": 3.9594444444444443,
+      "waiting": 16.8,
+      "response": 10.9
+    },
+    {
+      "quantum": 7,
+      "turnaround": 23.1,
+      "weighted": 4.046111111111111,
+      "waiting": 17.5,
+      "response": 11.6
+    },
+    {
+      "quantum": 8,
+      "turnaround": 23.8,
+      "weighted": 4.132777777777777,
+      "waiting": 18.2,
+      "response": 12.3
+    },
+    {
+      "quantum": 9,
+      "turnaround": 18.6,
+      "weighted": 3.5638888888888887,
+      "waiting": 13,
+      "response": 13
+    },
+    {
+      "quantum": 10,
+      "turnaround": 18.6,
+      "weighted": 3.5638888888888887,
+      "waiting": 13,
+      "response": 13
+    },
+    {
+      "quantum": 11,
+      "turnaround": 18.6,
+      "weighted": 3.5638888888888887,
+      "waiting": 13,
+      "response": 13
+    },
+    {
+      "quantum": 12,
+      "turnaround": 18.6,
+      "weighted": 3.5638888888888887,
+      "waiting": 13,
+      "response": 13
+    },
+    {
+      "quantum": 13,
+      "turnaround": 18.6,
+      "weighted": 3.5638888888888887,
+      "waiting": 13,
+      "response": 13
+    },
+    {
+      "quantum": 14,
+      "turnaround": 18.6,
+      "weighted": 3.5638888888888887,
+      "waiting": 13,
+      "response": 13
+    },
+    {
+      "quantum": 15,
+      "turnaround": 18.6,
+      "weighted": 3.5638888888888887,
+      "waiting": 13,
+      "response": 13
+    },
+    {
+      "quantum": 16,
+      "turnaround": 18.6,
+      "weighted": 3.5638888888888887,
+      "waiting": 13,
+      "response": 13
+    },
+    {
+      "quantum": 17,
+      "turnaround": 18.6,
+      "weighted": 3.5638888888888887,
+      "waiting": 13,
+      "response": 13
+    },
+    {
+      "quantum": 18,
+      "turnaround": 18.6,
+      "weighted": 3.5638888888888887,
+      "waiting": 13,
+      "response": 13
+    },
+    {
+      "quantum": 19,
+      "turnaround": 18.6,
+      "weighted": 3.5638888888888887,
+      "waiting": 13,
+      "response": 13
+    },
+    {
+      "quantum": 20,
+      "turnaround": 18.6,
+      "weighted": 3.5638888888888887,
+      "waiting": 13,
+      "response": 13
+    }
+  ],
+  "loads": {
+    "cpu": {
+      "comparison": [
+        {
+          "algorithm": "MLFQ",
+          "turnaround": 27.9,
+          "weighted": 4.591111111111111,
+          "waiting": 22.3,
+          "response": 0.4
+        },
+        {
+          "algorithm": "HRRN",
+          "turnaround": 18,
+          "weighted": 3.2894444444444444,
+          "waiting": 12.4,
+          "response": 12.4
+        },
+        {
+          "algorithm": "PRIORITY",
+          "turnaround": 22.6,
+          "weighted": 7.021111111111109,
+          "waiting": 17,
+          "response": 17
+        },
+        {
+          "algorithm": "RR",
+          "turnaround": 25.7,
+          "weighted": 3.966111111111111,
+          "waiting": 20.1,
+          "response": 4.6
+        },
+        {
+          "algorithm": "SRTN",
+          "turnaround": 16.9,
+          "weighted": 2.3694444444444445,
+          "waiting": 11.3,
+          "response": 11.1
+        },
+        {
+          "algorithm": "SJF",
+          "turnaround": 17,
+          "weighted": 2.469444444444444,
+          "waiting": 11.4,
+          "response": 11.4
+        },
+        {
+          "algorithm": "FCFS",
+          "turnaround": 18.6,
+          "weighted": 3.5638888888888887,
+          "waiting": 13,
+          "response": 13
+        }
+      ],
+      "mlfq": [
+        {
+          "levels": [
+            1,
+            2,
+            4
+          ],
+          "turnaround": 27.9,
+          "weighted": 4.591111111111111,
+          "waiting": 22.3,
+          "response": 0.4
+        },
+        {
+          "levels": [
+            2,
+            4,
+            8
+          ],
+          "turnaround": 27.4,
+          "weighted": 4.372222222222223,
+          "waiting": 21.8,
+          "response": 2.8
+        },
+        {
+          "levels": [
+            1,
+            2,
+            4,
+            8
+          ],
+          "turnaround": 27.9,
+          "weighted": 4.591111111111111,
+          "waiting": 22.3,
+          "response": 0.4
+        }
+      ]
+    },
+    "io": {
+      "comparison": [
+        {
+          "algorithm": "MLFQ",
+          "turnaround": 28,
+          "weighted": 4.566111111111111,
+          "waiting": 16.1,
+          "response": 0.4
+        },
+        {
+          "algorithm": "HRRN",
+          "turnaround": 24.1,
+          "weighted": 3.6561111111111115,
+          "waiting": 12.2,
+          "response": 5.8
+        },
+        {
+          "algorithm": "PRIORITY",
+          "turnaround": 25.7,
+          "weighted": 5.6850000000000005,
+          "waiting": 13.8,
+          "response": 11
+        },
+        {
+          "algorithm": "RR",
+          "turnaround": 26.1,
+          "weighted": 4.049444444444444,
+          "waiting": 14.2,
+          "response": 4.2
+        },
+        {
+          "algorithm": "SRTN",
+          "turnaround": 21.1,
+          "weighted": 2.948888888888889,
+          "waiting": 9.2,
+          "response": 7.4
+        },
+        {
+          "algorithm": "SJF",
+          "turnaround": 23.1,
+          "weighted": 3.219444444444444,
+          "waiting": 11.2,
+          "response": 5.9
+        },
+        {
+          "algorithm": "FCFS",
+          "turnaround": 26.1,
+          "weighted": 4.049444444444444,
+          "waiting": 14.2,
+          "response": 4.2
+        }
+      ],
+      "mlfq": [
+        {
+          "levels": [
+            1,
+            2,
+            4
+          ],
+          "turnaround": 28,
+          "weighted": 4.566111111111111,
+          "waiting": 16.1,
+          "response": 0.4
+        },
+        {
+          "levels": [
+            2,
+            4,
+            8
+          ],
+          "turnaround": 27.4,
+          "weighted": 4.304444444444444,
+          "waiting": 15.5,
+          "response": 2.8
+        },
+        {
+          "levels": [
+            1,
+            2,
+            4,
+            8
+          ],
+          "turnaround": 28,
+          "weighted": 4.566111111111111,
+          "waiting": 16.1,
+          "response": 0.4
+        }
+      ]
+    }
+  }
+}
