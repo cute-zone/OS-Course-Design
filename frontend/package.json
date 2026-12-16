@@ -1,0 +1,14 @@
+{
+  "name": "os-scheduling-frontend",
+  "private": true,
+  "description": "S2 处理机调度模拟与量化评价：前端（零依赖原生 ES Modules）",
+  "type": "module",
+  "scripts": {
+    "dev": "node start.js",
+    "start": "node server.js",
+    "test": "node --test \"test/*.test.js\""
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

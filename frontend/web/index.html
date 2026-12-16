@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>调度台：处理机调度模拟与量化评价</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="assets/fonts/archivo-latin-wdth-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="styles/app.css">
+  <script type="module" src="src/main.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">跳到主要内容</a>
+  <header class="bar">
+    <a class="mark" href="#replay" aria-label="调度台首页">
+      <svg class="mark-glyph" viewBox="0 0 28 28" aria-hidden="true">
+        <rect x="2" y="5" width="11" height="5" rx="1"></rect>
+        <rect x="13" y="12" width="7" height="5" rx="1"></rect>
+        <rect x="9" y="19" width="15" height="5" rx="1"></rect>
+        <path d="M20 3v22" stroke-width="1.6"></path>
+      </svg>
+      <span class="mark-name">调度台</span>
+      <span class="mark-sub">处理机调度模拟与量化评价</span>
+    </a>
+    <nav class="steps" aria-label="工作流程">
+      <a class="step" href="#workload" data-view="workload"><span class="step-n">1</span><span class="step-t">工作负载</span><span class="step-s" data-status="workload"></span></a>
+      <a class="step" href="#replay" data-view="replay"><span class="step-n">2</span><span class="step-t">调度回放</span><span class="step-s" data-status="replay"></span></a>
+      <a class="step" href="#experiments" data-view="experiments"><span class="step-n">3</span><span class="step-t">量化实验</span><span class="step-s" data-status="experiments"></span></a>
+    </nav>
+    <div class="backend" id="backend"></div>
+  </header>
+
+  <div class="notice" id="notice" hidden></div>
+
+  <main id="main">
+    <section class="view view-workload" id="view-workload" data-view="workload" hidden aria-label="工作负载"></section>
+    <section class="view view-replay" id="view-replay" data-view="replay" hidden aria-label="调度回放"></section>
+    <section class="view view-experiments" id="view-experiments" data-view="experiments" hidden aria-label="量化实验"></section>
+  </main>
+
+  <div class="tip" id="tip" role="tooltip" hidden></div>
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+  <noscript><p class="noscript">调度台需要启用 JavaScript。</p></noscript>
+</body>
+</html>

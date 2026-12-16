@@ -26,6 +26,8 @@ node --test --test-isolation=none backend/scheduler.test.js
 node backend/server.js
 ```
 
+前端位于 `frontend/`，零依赖。Windows 下可直接双击 `frontend/start.bat`（或运行 `node frontend/start.js`）一键同时启动前后端并打开 `http://127.0.0.1:5173/`；也可在后端启动后另开终端运行 `node frontend/server.js`。前端测试命令为 `node --test "frontend/test/*.test.js"`，其中联调测试会自行在随机端口启动后端。详见 [frontend/README.md](frontend/README.md)。
+
 前端从本机 HTTP 开发服务器访问 `http://127.0.0.1:8787`，使用 POST 和 `Content-Type: application/json`。参数不合法时返回 400 和 `{"error":"原因"}`。
 
 | 路径 | 请求 | 响应 |
